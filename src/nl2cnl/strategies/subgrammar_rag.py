@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import networkx as nx
+import re
 
 from nl2cnl.loaders import load_yaml
 from nl2cnl.strategies.base import SystemPromptStrategy
@@ -13,20 +14,33 @@ class UnexpectedFormatError(Exception):
 class SubgrammarRAGStrategy(SystemPromptStrategy):
     def __init__(self, options):
         super().__init__(options)
-        self.grammar_graph = nx.DiGraph()
+        self._grammar_graph = nx.DiGraph()
         self._connections: list[tuple] = []
 
     def _create_connections(self, node: str):
         """Here we process syntax[i] to create the connections based on words not wrapped in "".
+        We first find each subnode that appears in at least one of the syntaxes of 'node', and then create the connections.
         """
+        subnodes: set[str] = set()
+
+        # We process each syntax to search for words outside "" quotes, which represent subnodes
+        for syn in self._grammar_graph[node]["syntax"]:
+            # Removes constants between ""
+            no_constants = re.sub(r'"(?:\\.|[^"\\])*"', ' ', syn)
+            # Extracts names of remained words, ignoring (, ), |, ? and \n
+            subs = re.findall(r'\b[a-zA-Z_]\w*\b', no_constants)
+
+            subnodes.update(subs)
+
+        self._grammar_graph.add_edges_from((node, sub) for sub in subnodes)
 
     # TODO: Change this ugly name
-    def _create_node_and_subnodes(self, name: str, sub_nodes: list[dict[str, str]]) -> None:
-        # sub_nodes = [{'name': ..., 'syntax': ...}, ...]
+    def _create_node_and_subnodes(self, name: str, subnodes: list[dict[str, str]]) -> None:
+        # subnodes = [{'name': ..., 'syntax': ...}, ...]
         syn = []
 
         # Creates a node for each subnode
-        for n in sub_nodes:
+        for n in subnodes:
             sub_name = n["name"]
             sub_syn = n["syntax"]
             
@@ -42,7 +56,7 @@ class SubgrammarRAGStrategy(SystemPromptStrategy):
         # Wraps syntax in a list in passed as plain str
         syn = [syntax] if isinstance(syntax, str) else syntax
         
-        self.grammar_graph.add_node(name, syntax=syn)
+        self._grammar_graph.add_node(name, syntax=syn)
 
     def _load_specification(self, specification_path: Path) -> None:
         spec_data = load_yaml(specification_path)
@@ -59,7 +73,7 @@ class SubgrammarRAGStrategy(SystemPromptStrategy):
                 raise UnexpectedFormatError("Unexpected format") # TODO: Write this better
 
         # Phase 2, create all connections between nodes
-        for node in list(self.grammar_graph):
+        for node in list(self._grammar_graph):
             self._create_connections(node)
 
 
