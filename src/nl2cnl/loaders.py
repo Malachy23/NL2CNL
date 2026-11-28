@@ -17,7 +17,7 @@ def load_text(path: Path) -> str:
         return file.read()
 
 
-def load_yaml(path: Path) -> Any:
+def load_yaml(path: Path) -> dict[str, Any]:
     """Returns the content of the .yaml file <path>.
     Usually a dict, but it can be any YAML value (None for an empty file): callers must check it.
     """

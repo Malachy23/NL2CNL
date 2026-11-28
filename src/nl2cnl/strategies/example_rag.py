@@ -33,9 +33,6 @@ class ExampleRAGStrategy(SystemPromptStrategy):
     def _load_examples(self, examples_path):
         super()._load_examples(examples_path)
 
-    def setup(self, specification_path: Path, examples_path: Path | None) -> None:
-        super().setup(specification_path, examples_path)
-
         # Embeddings are computed once here, not at every prompt
         self.examples_embedding = self.embedding_model.encode(
             [example["nl_input"] for example in self.examples],
@@ -43,6 +40,9 @@ class ExampleRAGStrategy(SystemPromptStrategy):
             normalize_embeddings=True,
             show_progress_bar=False,
         )
+
+    def setup(self, specification_path: Path, examples_path: Path | None) -> None:
+        super().setup(specification_path, examples_path)
 
     def get_system_prompt(self, user_prompt: str) -> str:
         chosen_examples: list[Example] = []
