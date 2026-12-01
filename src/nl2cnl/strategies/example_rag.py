@@ -33,6 +33,9 @@ class ExampleRAGStrategy(SystemPromptStrategy):
     def _load_examples(self, examples_path):
         super()._load_examples(examples_path)
 
+        # TODO: Embedding logic should be moved in appropriate class
+        # The only purpose of strategies is to produce system_prompt, thus they should outsource
+        # everything else
         # Embeddings are computed once here, not at every prompt
         self.examples_embedding = self.embedding_model.encode(
             [example["nl_input"] for example in self.examples],
