@@ -50,7 +50,6 @@ OUTPUT REQUIREMENTS
 YAML GRAMMAR SPECIFICATION:
 {specification}
 
-REFERENCE EXAMPLES:
 Use the following retrieved examples as structural templates for syntax, articles, prepositions, and sentence patterns, while strictly preserving the entities and meaning of the user's input.
 
 {examples}

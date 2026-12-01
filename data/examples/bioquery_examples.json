@@ -3,95 +3,118 @@
     "examples": [
         {
             "nl_input": "Symptoms alleviated by Epinephrine",
-            "cnl_output": "Which symptoms are alleviated by the drug Epinephrine?"
+            "cnl_output": "Which symptoms are alleviated by the drug Epinephrine?",
+            "construct": ["which", "passive_relation_existence"]
         },
         {
             "nl_input": "Side effects of drugs treating asthma",
-            "cnl_output": "What are the side-effects of the drugs that treat the disease Asthma?"
+            "cnl_output": "What are the side-effects of the drugs that treat the disease Asthma?",
+            "construct": ["what_of_relation", "no_instance", "active_relation_existence"]
         },
         {
             "nl_input": "genes related to asthma and targeted by epinephrine",
-            "cnl_output": "What are the genes that are related to the disease Asthma and are targeted by the drug Epinephrine?"
+            "cnl_output": "What are the genes that are related to the disease Asthma and are targeted by the drug Epinephrine?",
+            "construct": ["what_type", "and_relation", "passive_relation_existence"]
         },
         {
             "nl_input": "Symptoms of diseases related to ADRB1 or treated by epinephrine",
-            "cnl_output": "What are the symptoms of the diseases that are related to the gene ADRB1 or that are treated by the drug Epinephrine?"
+            "cnl_output": "What are the symptoms of the diseases that are related to the gene ADRB1 or that are treated by the drug Epinephrine?",
+            "construct": ["what_of_relation", "no_instance", "or_relation", "passive_relation_existence"]
         },
         {
             "nl_input": "I want to know genes targeted by at least two drugs and related to max three diseases",
-            "cnl_output": "Which genes are targeted by at least 2 drugs and are related to at most 3 diseases?"
+            "cnl_output": "Which genes are targeted by at least 2 drugs and are related to at most 3 diseases?",
+            "construct": ["which", "and_relation", "passive_quantified_relation"]
         },
         {
             "nl_input": "is insulin potent?",
-            "cnl_output": "Is protein Insulin potent?"
+            "cnl_output": "Is protein Insulin potent?",
+            "construct": ["is_are"]
         },
         {
             "nl_input": "paracetamol approved?",
-            "cnl_output": "Is drug Paracetamol approved?"
+            "cnl_output": "Is drug Paracetamol approved?",
+            "construct": ["is_are"]
         },
         {
             "nl_input": "aspirin interacts with ADRB1?",
-            "cnl_output": "Does drug Aspirin interacts with the gene ADRB1?"
+            "cnl_output": "Does drug Aspirin interacts with the gene ADRB1?",
+            "construct": ["do_does", "active_relation_existence"]
         },
         {
             "nl_input": "Tell me whether paracetamel has any side effects",
-            "cnl_output": "Does drug Paracetamol have at least 1 side-effect?"
+            "cnl_output": "Does drug Paracetamol have at least 1 side-effect?",
+            "construct": ["do_does", "active_quantified_relation"]
         },
         {
             "nl_input": "drugs with side effects in the number between 1 and 3",
-            "cnl_output": "Which drugs have at least 1 side-effect and have at most 3 side-effects?"
+            "cnl_output": "Which drugs have at least 1 side-effect and have at most 3 side-effects?",
+            "construct": ["which", "and_relation", "active_quantified_relation"]
         },
         {
             "nl_input": "genes targeted by at least two drugs",
-            "cnl_output": "Which genes are targeted by at least 2 drugs?"
+            "cnl_output": "Which genes are targeted by at least 2 drugs?",
+            "construct": ["which", "passive_quantified_relation"]
         },
         {
             "nl_input": "proteins regulated by more than three genes",
-            "cnl_output": "Which proteins are regulated by more than 3 genes?"
+            "cnl_output": "Which proteins are regulated by more than 3 genes?",
+            "construct": ["which", "passive_quantified_relation"]
         },
         {
             "nl_input": "drugs causing exactly two side effects",
-            "cnl_output": "Which drugs cause exactly 2 side-effects?"
+            "cnl_output": "Which drugs cause exactly 2 side-effects?",
+            "construct": ["which", "active_quantified_relation"]
         },
         {
             "nl_input": "diseases associated with at most four genes",
-            "cnl_output": "Which diseases are associated to at most 4 genes?"
+            "cnl_output": "Which diseases are associated to at most 4 genes?",
+            "construct": ["which", "passive_quantified_relation"]
         },
         {
             "nl_input": "diseases causing at least two symptoms of protein Insulin",
-            "cnl_output": "Which diseases cause at least 2 symptoms of the protein Insulin?"
+            "cnl_output": "Which diseases cause at least 2 symptoms of the protein Insulin?",
+            "construct": ["which", "active_quantified_of_relation", "with_instance"]
         },
         {
             "nl_input": "what are the symptoms of asthma alleviated by epinephrine",
-            "cnl_output": "What are the symptoms of the disease Asthma that are alleviated by the drug Epinephrine?"
+            "cnl_output": "What are the symptoms of the disease Asthma that are alleviated by the drug Epinephrine?",
+            "construct": ["what_of_relation", "with_instance", "passive_relation_existence"]
         },
         {
             "nl_input": "what are the genes targeted by at least two drugs",
-            "cnl_output": "What are the genes that are targeted by at least 2 drugs?"
+            "cnl_output": "What are the genes that are targeted by at least 2 drugs?",
+            "construct": ["what_type", "passive_quantified_relation"]
         },
         {
             "nl_input": "what are the drugs that interact with protein Insulin",
-            "cnl_output": "What are the drugs that interact with the protein Insulin?"
+            "cnl_output": "What are the drugs that interact with the protein Insulin?",
+            "construct": ["what_type", "active_relation_existence"]
         },
         {
             "nl_input": "genes interacting with protein Insulin",
-            "cnl_output": "Which genes interact with the protein Insulin?"
+            "cnl_output": "Which genes interact with the protein Insulin?",
+            "construct": ["which", "active_relation_existence"]
         },
         {
             "nl_input": "symptoms related to asthma and alleviated by epinephrine",
-            "cnl_output": "Which symptoms are related to the disease Asthma and are alleviated by the drug Epinephrine?"
+            "cnl_output": "Which symptoms are related to the disease Asthma and are alleviated by the drug Epinephrine?",
+            "construct": ["which", "and_relation", "passive_relation_existence"]
         },
         {
             "nl_input": "genes targeted by epinephrine or related to asthma",
-            "cnl_output": "Which genes are targeted by the drug Epinephrine or are related to the disease Asthma?"
+            "cnl_output": "Which genes are targeted by the drug Epinephrine or are related to the disease Asthma?",
+            "construct": ["which", "or_relation", "passive_relation_existence"]
         },
         {
             "nl_input": "does aspirin interact with protein Insulin",
-            "cnl_output": "Does drug Aspirin interact with the protein Insulin?"
+            "cnl_output": "Does drug Aspirin interact with the protein Insulin?",
+            "construct": ["do_does", "active_relation_existence"]
         },
         {
             "nl_input": "does epinephrine alleviate at least two symptoms",
-            "cnl_output": "Does drug Epinephrine alleviate at least 2 symptoms?"
+            "cnl_output": "Does drug Epinephrine alleviate at least 2 symptoms?",
+            "construct": ["do_does", "active_quantified_relation"]
         }
     ]
 }

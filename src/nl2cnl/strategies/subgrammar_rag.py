@@ -7,10 +7,6 @@ from nl2cnl.loaders import load_yaml
 from nl2cnl.strategies.base import SystemPromptStrategy
 
 
-class UnexpectedFormatError(Exception):
-    pass
-
-
 class SubgrammarRAGStrategy(SystemPromptStrategy):
     def __init__(self, options):
         super().__init__(options)

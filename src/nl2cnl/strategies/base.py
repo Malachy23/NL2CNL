@@ -44,13 +44,14 @@ class SystemPromptStrategy(ABC):
         """Converts examples into a printable block of the type
             Input: example[nl_input]
             Output: example[cnl_output]
+            Constructs used: example[construct]
         The order is reversed, so the most relevant example ends up closest to the user prompt.
         """
         if not examples:
             return ""
 
-        blocks = [
-            f"Input: {ex['nl_input']}\nOutput: {ex['cnl_output']}"
+        blocks = [ # \nConstructs used: {ex['construct']}
+            f"Input: {ex['nl_input']}\nConstructs used: {ex['construct']}\nOutput: {ex['cnl_output']}"
             for ex in reversed(examples)
         ]
         return "EXAMPLES:\n\n" + "\n\n".join(blocks) + "\n"
