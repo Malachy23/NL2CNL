@@ -11,7 +11,6 @@ UNSUPPORTED_CONSTRUCTS = frozenset({"config", "import"})
 class UnexpectedFormatError(Exception):
     pass
 
-
 class _GrammarGraphBuilder:
     def __init__(self):
         self.graph = nx.DiGraph()
@@ -29,7 +28,8 @@ class _GrammarGraphBuilder:
             
         # --- PHASE 2
         # Creates connections between nodes
-        
+        for node in list(self.graph):
+            self._create_connections(node)
         
         # --- PHASE 3
         # Validates graph
@@ -52,7 +52,7 @@ class _GrammarGraphBuilder:
             "float": ("FLOAT", "An unsigned decimal number"),
         }
         for name, (pattern, description) in terminals.items():
-            self._add_node(name, kind="terminal", syntax=[], pattern=pattern, description=description)
+            self._add_node(name, syntax=[], pattern=pattern, description=description)
 
         self._add_node("word", syntax=["l_case string"], description="A lowercase letter followed by a word")
         self._add_node("number", syntax=["int", "float"], description="An unsigned number, integer or decimal")
@@ -69,7 +69,7 @@ class _GrammarGraphBuilder:
         elif isinstance(value, dict):
             self._create_normal_node(name, value)
         else:
-            raise UnexpectedFormatError("Specification doesn't follow expected format.")
+            raise UnexpectedFormatError(f"Construct {name} doesn't follow expected format.")
 
     def _add_node(self, name: str, **attributes: Any) -> None:
         """Adds a node, refusing names that already exist (add_node would silently merge them)."""
@@ -81,10 +81,6 @@ class _GrammarGraphBuilder:
         unknown = set(value) - ALLOWED_KEYS
         if unknown:
             raise UnexpectedFormatError(f"Construct '{name}': unknown key(s) {sorted(unknown)}.")
-        
-        if name in self.graph.nodes:
-            raise UnexpectedFormatError(f"Construct '{name}' defined more than once.")
-
 
         syntax = value.get("syntax")
         if isinstance(syntax, str):
@@ -136,7 +132,7 @@ class _GrammarGraphBuilder:
         master_syntax: list[str] = []
         
         for node in nodes:
-            sub_name = node["name"]
+            sub_name = node.get("name")
             if not isinstance(sub_name, str):
                 raise UnexpectedFormatError(f"Construct '{name}': every alternative needs a 'name', got {node!r}.")
 
@@ -152,24 +148,24 @@ class _GrammarGraphBuilder:
         }
         self._create_normal_node(name, master_value)
 
-    """
-    def _create_connections(self, node: str):
-        Here we process syntax[i] to create the connections based on words not wrapped in "".
-        We first find each subnode that appears in at least one of the syntaxes of 'node', and then create the connections.
-        
-        subnodes: set[str] = set()
 
-        # We process each syntax to search for words outside "" quotes, which represent subnodes
+    def _create_connections(self, node: str) -> None:
+        """Important note: nodes with 'concat' will have an edge to themselves, thus making the graph cyclic"""
+        symbols: set[str] = set()
+
+        # We process each syntax to search for words outside "" quotes, which represent other nodes
         for syn in self.graph.nodes[node]["syntax"]:
             # Removes constants between ""
             no_constants = re.sub(r'"(?:\\.|[^"\\])*"', ' ', syn)
-            # Extracts names of remained words, ignoring (, ), |, ? and \n
-            subs = re.findall(r'\b[a-zA-Z_]\w*\b', no_constants)
+            # Extracts names of remained words, ignoring (, ), |, ?, * and \n
+            symbols.update(re.findall(r'\b[a-zA-Z_]\w*\b', no_constants))
 
-            subnodes.update(subs)
+        undefined = sorted(s for s in symbols if s not in self.graph)
+        if undefined:
+            raise UnexpectedFormatError(f"Construct '{node}' uses undefined symbol(s) {undefined}.")
 
-        self.graph.add_edges_from((node, sub) for sub in subnodes)
-    """
+        # NOTE: terminal nodes do not add edges since they have no syntax
+        self.graph.add_edges_from((node, symbol) for symbol in symbols)
 
     def _validate_graph(self):
         # TODO
