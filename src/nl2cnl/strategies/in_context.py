@@ -4,6 +4,8 @@ from nl2cnl.prompts import IN_CONTEXT_SYSTEM_PROMPT
 from nl2cnl.strategies.base import SystemPromptStrategy
 
 
+# TODO: THIS SHOULD USE THE GRAMMAR GRAPH REPRESENTATION, AND A NEW BASELINE JUST
+# PUTS THE RAW FILE. REMEMBER!!!
 class InContextStrategy(SystemPromptStrategy):
     """This strategy simply copy and pastes the content of the grammar specifications and examples
     directly into the system prompt, without processing any of them.

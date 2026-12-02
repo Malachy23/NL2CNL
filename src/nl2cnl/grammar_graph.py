@@ -8,65 +8,129 @@ class UnexpectedFormatError(Exception):
     pass
 
 
-def _create_connections(graph: nx.DiGraph, node: str):
-    """Here we process syntax[i] to create the connections based on words not wrapped in "".
-    We first find each subnode that appears in at least one of the syntaxes of 'node', and then create the connections.
-    """
-    subnodes: set[str] = set()
-
-    # We process each syntax to search for words outside "" quotes, which represent subnodes
-    for syn in graph.nodes[node]["syntax"]:
-        # Removes constants between ""
-        no_constants = re.sub(r'"(?:\\.|[^"\\])*"', ' ', syn)
-        # Extracts names of remained words, ignoring (, ), |, ? and \n
-        subs = re.findall(r'\b[a-zA-Z_]\w*\b', no_constants)
-
-        subnodes.update(subs)
-
-    graph.add_edges_from((node, sub) for sub in subnodes)
-
-# TODO: Change this ugly name
-def _create_node_and_subnodes(graph: nx.DiGraph, name: str, subnodes: list[dict[str, str]]) -> None:
-    # subnodes = [{'name': ..., 'syntax': ...}, ...]
-    syn = []
-
-    # Creates a node for each subnode
-    for n in subnodes:
-        sub_name = n["name"]
-        sub_syn = n["syntax"]
-            
-        syn.append(sub_name)
-
-            # IMPORTANT: This doesn't handle the case where a subnode would need to be created with this method
-            # and it might cause some problems in the future
-        _create_node(graph, sub_name, {"syntax" : sub_syn})
-
-        # Creates the node with syntax consisting of only the names of the sub_nodes
-    _create_node(graph, name, syn)
-
-
-def _create_node(graph: nx.DiGraph, name: str, syntax: dict) -> None:
-    # Wraps syntax in a list in passed as plain str
-    syn = [syntax] if isinstance(syntax, str) else syntax
+class _GrammarGraphBuilder:
+    def __init__(self):
+        self.graph = nx.DiGraph()
         
-    graph.add_node(name, syntax=syn)
+    def build_graph(self, specification: dict[str, Any]) -> nx.DiGraph:
+        """Add proper description""" # TODO
+        # --- PHASE 0
+        # Creates terminal nodes (primitives like string and number)
+        
+        # --- PHASE 1
+        # Creates non-terminal nodes
+        for name, value in specification.items():
+            self._choose_node_type(name, value)
+            
+        # --- PHASE 2
+        # Creates connections between nodes
+        
+        
+        # --- PHASE 3
+        # Validates graph
+        
+        return self.graph
+    
+    def _choose_node_type(self, name, value):
+        """Nodes can either be normal """
+        if isinstance(value, list) and value and all(isinstance(x, dict) for x in value):
+            self._create_master_node(name, value)
+        elif isinstance(value, dict):
+            self._create_normal_node(name, value)
+        else:
+            raise UnexpectedFormatError("Specification doesn't follow expected format.")
 
+    def _create_normal_node(self, name: str, value: dict) -> None:
+        if name in self.graph.nodes:
+            raise UnexpectedFormatError(f"Construct '{name}' defined more than once.")
 
+        try:
+            syntax: str | list[str] = value["syntax"]
+        except KeyError:
+            raise UnexpectedFormatError(f"Construct {name} has no syntax.")
+        
+        if isinstance(syntax, str):
+            syntax = [syntax]
+            
+        syntax = [s.strip() for s in syntax]
+        
+        # CONCATENATION LOGIC
+        # Adds a production {name} -> {name} ({concat} {name})*
+        # eg. or_relation -> or_relation ("or that" or_relation)*
+        if "concat" in value:
+            concat = value["concat"]
+            syntax.append(f"{name} ({concat} {name})*")
+        
+        # OPERATOR LOGIC
+        # Operators are defined as "{name}_operator", and defined as dictionaries in the .yaml
+        # Here we treat them as independent nodes with the keys as their syntax
+        #
+        # eg. operators: {"at least" : >, ...} -> {name}_operator, with syntax = ["at least", ...]
+        if value.get("operators"):
+            self.graph.add_node(
+                node_for_adding=f"{name}_operator",
+                syntax=[f'"{key}"' for key in value["operators"]] # We need the f'"{key}"' part for PHASE 2
+            )
+        
+        attributes: dict[str, Any] = {"syntax" : syntax}
+        
+        description: str | None = value.get("description")
+        if description is not None:
+            attributes["description"] = description
+        
+        self.graph.add_node(node_for_adding=name, **attributes)
 
-def create_grammar_graph(specification: dict[str, Any]):
+    def _create_master_node(self, name: str, nodes: list[dict]) -> None:
+        """Master nodes only have alternatives defined in the 'nodes' list.
+        Their syntax is thus defined as the names of the subnodes, and subnodes are created one at a time"""
+        
+        master_syntax: list[str] = []
+        
+        for node in nodes:
+            self._create_normal_node(node["name"], node)
+            master_syntax.append(node["name"])
+        
+        master_value = {
+            "syntax" : master_syntax
+        }
+        self._create_normal_node(name, master_value)
+
+    """
+    def _create_connections(self, node: str):
+        Here we process syntax[i] to create the connections based on words not wrapped in "".
+        We first find each subnode that appears in at least one of the syntaxes of 'node', and then create the connections.
+        
+        subnodes: set[str] = set()
+
+        # We process each syntax to search for words outside "" quotes, which represent subnodes
+        for syn in self.graph.nodes[node]["syntax"]:
+            # Removes constants between ""
+            no_constants = re.sub(r'"(?:\\.|[^"\\])*"', ' ', syn)
+            # Extracts names of remained words, ignoring (, ), |, ? and \n
+            subs = re.findall(r'\b[a-zA-Z_]\w*\b', no_constants)
+
+            subnodes.update(subs)
+
+        self.graph.add_edges_from((node, sub) for sub in subnodes)
+    """
+
+    def _validate_graph(self):
+        # TODO
+        # This needs to check whether there is a START node, whether all nodes are reachable from it
+        # and other stuff I still need to think
+        pass
+    
+
+def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
     """Entry point"""
     
-    graph = nx.DiGraph()
+    return _GrammarGraphBuilder().build_graph(specification)
+        
+    # TODO: Phase 0, create terminal nodes (string, number)
 
-    # Phase 1, create all nodes
-    for name, value in specification.items():
-        if isinstance(value, list) and value and all(isinstance(x, dict) for x in value):
-            _create_node_and_subnodes(graph, name, value)
-        elif isinstance(value, dict):
-            _create_node(graph, name, value)
-        else:
-            raise UnexpectedFormatError("Unexpected format") # TODO: Write this better
+    # --- PHASE 1
+    # Create all nodes
 
-        # Phase 2, create all connections between nodes
+    # Phase 2, create all connections between nodes
     for node in list(graph):
         _create_connections(graph, node)

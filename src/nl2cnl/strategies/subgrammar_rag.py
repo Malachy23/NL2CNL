@@ -17,8 +17,6 @@ class SubgrammarRAGStrategy(SystemPromptStrategy):
 
         self._grammar_graph = create_grammar_graph(spec_data)
 
-
-
     def _load_examples(self, examples_path):
         super()._load_examples(examples_path)
 
