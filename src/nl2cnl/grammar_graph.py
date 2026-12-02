@@ -7,9 +7,47 @@ import networkx as nx
 ALLOWED_KEYS = frozenset({"name", "syntax", "concat", "operators", "description", "target"})
 # CNLWizard features this builder does not support yet
 UNSUPPORTED_CONSTRUCTS = frozenset({"config", "import"})
+# Root construct of every grammar
+START = "start"
+# Names Lark accepts for rules: they are also the only ones PHASE 3 can recognise as references
+_VALID_NAME = re.compile(r"[a-z_][a-z0-9_]*")
+# Closing bracket -> opening bracket
+_BRACKETS = {")": "(", "]": "["}
+
 
 class UnexpectedFormatError(Exception):
     pass
+
+
+def _syntax_problem(syntax: str) -> str | None:
+    """Returns what is wrong with how <syntax> is written, or None if its quotes and brackets are balanced.
+    Brackets inside quotes are constants, so they are not counted.
+    """
+    open_brackets: list[str] = []
+    in_quotes = False
+    escaped = False
+
+    for char in syntax:
+        if in_quotes:
+            if escaped:
+                escaped = False
+            elif char == "\\":
+                escaped = True
+            elif char == '"':
+                in_quotes = False
+        elif char == '"':
+            in_quotes = True
+        elif char in "([":
+            open_brackets.append(char)
+        elif char in _BRACKETS:
+            if not open_brackets or open_brackets.pop() != _BRACKETS[char]:
+                return f"unexpected '{char}'"
+
+    if in_quotes:
+        return "unclosed quote"
+    if open_brackets:
+        return f"unclosed '{open_brackets[-1]}'"
+    return None
 
 class _GrammarGraphBuilder:
     def __init__(self):
@@ -27,13 +65,15 @@ class _GrammarGraphBuilder:
             self._choose_node_type(name, value)
             
         # --- PHASE 2
+        # Validates graph. It runs before the connections: a malformed syntax or name would otherwise
+        # make PHASE 3 fail with a misleading "undefined symbol" error, or silently miss some edges
+        self._validate_graph()
+
+        # --- PHASE 3
         # Creates connections between nodes
         for node in list(self.graph):
             self._create_connections(node)
-        
-        # --- PHASE 3
-        # Validates graph
-        
+
         return self.graph
     
     def _create_terminals(self) -> None:
@@ -167,14 +207,27 @@ class _GrammarGraphBuilder:
         # NOTE: terminal nodes do not add edges since they have no syntax
         self.graph.add_edges_from((node, symbol) for symbol in symbols)
 
-    def _validate_graph(self):
-        # TODO
-        # This needs to check whether there is a START node, whether all nodes are reachable from it
-        # and other stuff I still need to think
-        pass
-    
+    def _validate_graph(self) -> None:
+        """Checks what the previous phases cannot: the root construct, the names and how each syntax is written.
+        Unreachable or non-productive constructs are the user's responsibility and are not checked.
+        """
+        if START not in self.graph:
+            raise UnexpectedFormatError(f"The specification has no '{START}' construct.")
+
+        for name, data in self.graph.nodes(data=True):
+            if not _VALID_NAME.fullmatch(name):
+                raise UnexpectedFormatError(
+                    f"Construct '{name}': names may only contain lowercase letters, digits and '_', "
+                    "and must not start with a digit."
+                )
+
+            for syntax in data["syntax"]:
+                problem = _syntax_problem(syntax)
+                if problem:
+                    raise UnexpectedFormatError(f"Construct '{name}': {problem} in syntax {syntax!r}.")
+
 
 def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
-    """Entry point"""
+    """Entry point""" # TODO: Explain better
     
     return _GrammarGraphBuilder().build_graph(specification)
