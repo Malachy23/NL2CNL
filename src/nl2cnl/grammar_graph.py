@@ -161,7 +161,7 @@ class _GrammarGraphBuilder:
         
         description: str | None = value.get("description")
         if description is not None:
-            attributes["description"] = description
+            attributes["description"] = description.strip()
         
         self._add_node(name, **attributes)
 
@@ -231,3 +231,38 @@ def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
     """Entry point""" # TODO: Explain better
     
     return _GrammarGraphBuilder().build_graph(specification)
+
+def render_grammar_graph(graph: nx.DiGraph) -> str:
+    """Takes a grammar graph as input and returns it in EBNF format with Lark operators"""
+    grammar_render = ""
+    
+    # Nodes are extracted in BFS
+    # the method bfs_edges already handles repetition of nodes (eg. nodes with concat or nodes already rendered)
+    nodes = [START] + [child for _, child in nx.bfs_edges(graph, source=START)]
+    
+    # The format of the rendering is the following:
+    #
+    # # <description_render>
+    # <syntax_render>
+    for node in nodes:
+        description = graph.nodes[node].get("description")
+        syntax = graph.nodes[node]["syntax"]
+        
+        description_render = f"# {description}" if description is not None else ""
+        syntax_render = f"{node} ::= "
+        
+        # Terminal nodes
+        if len(syntax) == 0:
+            syntax_render += graph.nodes[node]["pattern"]
+            grammar_render += f"{description_render}\n{syntax_render}\n\n"
+            continue
+        
+        # Non-terminal nodes
+        for i in range(len(syntax)):
+            syntax_render += f"{syntax[i]}"
+            if i != len(syntax) - 1:
+                syntax_render += " | "
+          
+        grammar_render += f"{description_render}\n{syntax_render}\n\n"
+        
+    return grammar_render

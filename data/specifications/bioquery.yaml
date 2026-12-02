@@ -2,41 +2,51 @@
 # https://github.com/seven-stars-0/BioQueryCNL
 
 start:
+  description: "Every sentence is exactly one query."
   syntax: query
   target: [asp]
 
 type:
   - name: one_word_type
+    description: "A category of biomedical entity written as one word, e.g. drug, gene, protein, disease, symptom."
     syntax: string
   - name: two_words_type
+    description: "A category written as two words joined by a hyphen, e.g. side-effect."
     syntax: string "-" string
   
 instance:
+  description: "The name of a specific entity, e.g. Aspirin, Asthma, BRCA1."
   syntax:
     - string
 
 entity:
+  description: "A specific entity, written as its category followed by its name, e.g. drug Aspirin, disease Asthma."
   syntax:
     - type instance
 
 verb:
+  description: "A verb or past participle expressing a relation or a property, e.g. treat, targeted, approved."
   syntax:
     - string
 
 positive_number:
+  description: "A quantity written in digits, e.g. 2."
   syntax:
     - number
 
 of_relation:
   - name: no_instance
+    description: "A category belonging to another category, e.g. side-effects of the drugs."
     syntax: >
       type "of the" type
 
   - name: with_instance
+    description: "A category belonging to a specific entity, e.g. symptoms of the disease Asthma."
     syntax: >
       type "of the" entity
 
 query:
+  description: "A question, always ending with a question mark."
   syntax:
     - >
       yes_no "?"
@@ -44,44 +54,54 @@ query:
       wh "?"
 
 yes_no:
+  description: "A question whose answer is yes or no."
   syntax:
     - is_are
     - do_does
 
 wh:
+  description: "A question asking for the entities that satisfy some relations."
   syntax:
     - what
     - which
 
 is_are:
+  description: "Asks whether an entity has a property, e.g. Is drug Paracetamol approved?"
   syntax: >
     ("Is" | "Are") entity verb
 
 do_does:
+  description: "Asks whether an entity satisfies some relations, e.g. Does drug Aspirin interact with the protein Insulin?"
   syntax:
     - ("Do" | "Does") entity or_relation
   
 what:
   - name: what_of_relation
+    description: "Asks for the things belonging to other things that satisfy some relations, e.g. What are the side-effects of the drugs that treat the disease Asthma?"
     syntax: >
       "What" ("is" | "are") "the" of_relation "that" or_relation
   - name: what_type
+    description: "Asks for the entities of a category that satisfy some relations, e.g. What are the drugs that interact with the protein Insulin?"
     syntax: >
       "What" ("is" | "are") "the" type "that" or_relation
 
 which:
+  description: "Asks for the entities of a category that satisfy some relations, e.g. Which drugs treat the disease Asthma?"
   syntax: >
     "Which" type or_relation
 
 or_relation:
+  description: "One or more relations joined by 'or' or 'or that': at least one of them must hold."
   syntax: and_relation
   concat: ("or" | "or that")
 
 and_relation:
+  description: "One or more relations joined by 'and' or 'and that': all of them must hold."
   syntax: predicate_relation
   concat: ("and" | "and that")
 
 predicate_relation:
+  description: "A single relation, with or without a quantity."
   syntax:
     - active_quantified_of_relation
     - passive_quantified_of_relation
@@ -92,23 +112,29 @@ predicate_relation:
 
 active_relation:
   - name: active_of_relation
+    description: "An active verb whose object belongs to another category or entity, e.g. treat the symptoms of the disease Asthma."
     syntax: >
       verb "the" of_relation
   - name: active_relation_existence
+    description: "An active verb whose object is a specific entity, optionally with 'with', e.g. interact with the protein Insulin."
     syntax: >
       verb "with"? "the" entity
   - name: active_unary_relation
+    description: "A property without an object, e.g. are approved."
     syntax: >
       ("is" | "are") verb
   
 passive_relation:
   - name: passive_relation_existence
+    description: "A passive verb, with 'by' or 'to', whose agent is a specific entity, e.g. are targeted by the drug Epinephrine."
     syntax: '("is" | "are") verb ("by" | "to") "the" entity'
   - name: passive_of_relation
+    description: "A passive verb, with 'by' or 'to', whose agent belongs to another category or entity, e.g. are related to the symptoms of the disease Asthma."
     syntax: '("is" | "are") verb ("by" | "to") "the" of_relation'
   
 operation:
   - name: active_quantified_of_relation
+    description: "An active verb with a count of things belonging to another category or entity, e.g. cause at least 2 symptoms of the protein Insulin."
     operators:
       at least: ">="
       at most: "<="
@@ -118,6 +144,7 @@ operation:
     syntax:
       verb active_quantified_relation_operator positive_number of_relation
   - name: passive_quantified_of_relation
+    description: "A passive verb with a count of things belonging to another category or entity, e.g. are related to at most 3 symptoms of the disease Asthma."
     operators:
       at least: ">="
       at most: "<="
@@ -127,6 +154,7 @@ operation:
     syntax:
       ("is" | "are") verb ("by" | "to") passive_quantified_relation_operator positive_number of_relation
   - name: active_quantified_relation
+    description: "An active verb with a count of entities of a category, e.g. cause exactly 2 side-effects."
     operators:
       at least: ">="
       at most: "<="
@@ -136,6 +164,7 @@ operation:
     syntax:
       verb active_quantified_relation_operator positive_number type
   - name: passive_quantified_relation
+    description: "A passive verb with a count of entities of a category, e.g. are targeted by at least 2 drugs."
     operators:
       at least: ">="
       at most: "<="
