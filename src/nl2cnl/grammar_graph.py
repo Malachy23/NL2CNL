@@ -19,7 +19,8 @@ class _GrammarGraphBuilder:
     def build_graph(self, specification: dict[str, Any]) -> nx.DiGraph:
         """Add proper description""" # TODO
         # --- PHASE 0
-        # Creates terminal nodes (primitives like string and number)
+        # Creates terminal nodes (generic primitives like string and number)
+        self._create_terminals()
         
         # --- PHASE 1
         # Creates non-terminal nodes
@@ -35,8 +36,31 @@ class _GrammarGraphBuilder:
         
         return self.graph
     
+    def _create_terminals(self) -> None:
+        """Creates the primitives that CNLWizard adds to every grammar (see CNLWizard's cnl.py).
+
+        True terminals match a Lark token ("pattern") and don't expand into other symbols, so their syntax is empty.
+        The pattern is kept out of "syntax" on purpose, otherwise PHASE 2 would read e.g. CNAME as a node name.
+        word and number are built from the terminals, so they get a syntax like normal nodes.
+        """
+        # name: (Lark token, description)
+        terminals = {
+            "string": ("CNAME", "A single word made of letters, digits and underscores, not starting with a digit"),
+            "l_case": ("LCASE_LETTER", "A single lowercase letter"),
+            "signed_number": ("SIGNED_NUMBER", "A number with an optional sign"),
+            "int": ("INT", "An unsigned integer"),
+            "float": ("FLOAT", "An unsigned decimal number"),
+        }
+        for name, (pattern, description) in terminals.items():
+            self._add_node(name, kind="terminal", syntax=[], pattern=pattern, description=description)
+
+        self._add_node("word", syntax=["l_case string"], description="A lowercase letter followed by a word")
+        self._add_node("number", syntax=["int", "float"], description="An unsigned number, integer or decimal")
+
+    
     def _choose_node_type(self, name, value):
-        """Nodes can either be normal """
+        """Nodes can either be normal or masters""" # TODO: Explain better
+        
         if name in UNSUPPORTED_CONSTRUCTS or name.isupper():
             raise UnexpectedFormatError(f"Construct '{name}': this CNLWizard feature is not supported.")
         
@@ -103,7 +127,7 @@ class _GrammarGraphBuilder:
         if description is not None:
             attributes["description"] = description
         
-        self._add_node(node_for_adding=name, **attributes)
+        self._add_node(name, **attributes)
 
     def _create_master_node(self, name: str, nodes: list[dict]) -> None:
         """Master nodes only have alternatives defined in the 'nodes' list.
