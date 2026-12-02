@@ -3,6 +3,10 @@ from typing import Any
 
 import networkx as nx
 
+# Keys a construct may have. "target" is accepted but not used by this application
+ALLOWED_KEYS = frozenset({"name", "syntax", "concat", "operators", "description", "target"})
+# CNLWizard features this builder does not support yet
+UNSUPPORTED_CONSTRUCTS = frozenset({"config", "import"})
 
 class UnexpectedFormatError(Exception):
     pass
@@ -33,6 +37,9 @@ class _GrammarGraphBuilder:
     
     def _choose_node_type(self, name, value):
         """Nodes can either be normal """
+        if name in UNSUPPORTED_CONSTRUCTS or name.isupper():
+            raise UnexpectedFormatError(f"Construct '{name}': this CNLWizard feature is not supported.")
+        
         if isinstance(value, list) and value and all(isinstance(x, dict) for x in value):
             self._create_master_node(name, value)
         elif isinstance(value, dict):
@@ -40,17 +47,29 @@ class _GrammarGraphBuilder:
         else:
             raise UnexpectedFormatError("Specification doesn't follow expected format.")
 
+    def _add_node(self, name: str, **attributes: Any) -> None:
+        """Adds a node, refusing names that already exist (add_node would silently merge them)."""
+        if name in self.graph:
+            raise UnexpectedFormatError(f"Construct '{name}' defined more than once.")
+        self.graph.add_node(name, **attributes)
+
     def _create_normal_node(self, name: str, value: dict) -> None:
+        unknown = set(value) - ALLOWED_KEYS
+        if unknown:
+            raise UnexpectedFormatError(f"Construct '{name}': unknown key(s) {sorted(unknown)}.")
+        
         if name in self.graph.nodes:
             raise UnexpectedFormatError(f"Construct '{name}' defined more than once.")
 
-        try:
-            syntax: str | list[str] = value["syntax"]
-        except KeyError:
-            raise UnexpectedFormatError(f"Construct {name} has no syntax.")
-        
+
+        syntax = value.get("syntax")
         if isinstance(syntax, str):
             syntax = [syntax]
+
+        if not isinstance(syntax, list) or not syntax or not all(isinstance(s, str) for s in syntax):
+            raise UnexpectedFormatError(
+                f"Construct '{name}': 'syntax' must be a string or a non-empty list of strings, got {syntax!r}."
+            )
             
         syntax = [s.strip() for s in syntax]
         
@@ -59,6 +78,8 @@ class _GrammarGraphBuilder:
         # eg. or_relation -> or_relation ("or that" or_relation)*
         if "concat" in value:
             concat = value["concat"]
+            if not isinstance(concat, str):
+                raise UnexpectedFormatError(f"Construct '{name}': 'concat' must be a string, got {concat!r}.")
             syntax.append(f"{name} ({concat} {name})*")
         
         # OPERATOR LOGIC
@@ -66,19 +87,23 @@ class _GrammarGraphBuilder:
         # Here we treat them as independent nodes with the keys as their syntax
         #
         # eg. operators: {"at least" : >, ...} -> {name}_operator, with syntax = ["at least", ...]
-        if value.get("operators"):
-            self.graph.add_node(
-                node_for_adding=f"{name}_operator",
-                syntax=[f'"{key}"' for key in value["operators"]] # We need the f'"{key}"' part for PHASE 2
+        if "operators" in value:
+            operators = value["operators"]
+            if not isinstance(operators, dict) or not operators:
+                raise UnexpectedFormatError(f"Construct '{name}': 'operators' must be a non-empty mapping, got {operators!r}.")
+
+            self._add_node(
+                f"{name}_operator",
+                syntax=[f'"{key}"' for key in operators]  # We need the f'"{key}"' part for PHASE 2
             )
-        
+                
         attributes: dict[str, Any] = {"syntax" : syntax}
         
         description: str | None = value.get("description")
         if description is not None:
             attributes["description"] = description
         
-        self.graph.add_node(node_for_adding=name, **attributes)
+        self._add_node(node_for_adding=name, **attributes)
 
     def _create_master_node(self, name: str, nodes: list[dict]) -> None:
         """Master nodes only have alternatives defined in the 'nodes' list.
@@ -87,8 +112,16 @@ class _GrammarGraphBuilder:
         master_syntax: list[str] = []
         
         for node in nodes:
-            self._create_normal_node(node["name"], node)
-            master_syntax.append(node["name"])
+            sub_name = node["name"]
+            if not isinstance(sub_name, str):
+                raise UnexpectedFormatError(f"Construct '{name}': every alternative needs a 'name', got {node!r}.")
+
+            self._create_normal_node(sub_name, node)
+            master_syntax.append(sub_name)
+                    
+        # If a subnode has the same name as the master, the rule is to not create the master
+        if name in master_syntax:
+            return
         
         master_value = {
             "syntax" : master_syntax
@@ -125,12 +158,3 @@ def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
     """Entry point"""
     
     return _GrammarGraphBuilder().build_graph(specification)
-        
-    # TODO: Phase 0, create terminal nodes (string, number)
-
-    # --- PHASE 1
-    # Create all nodes
-
-    # Phase 2, create all connections between nodes
-    for node in list(graph):
-        _create_connections(graph, node)
