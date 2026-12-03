@@ -3,11 +3,13 @@ from pathlib import Path
 import pytest
 
 from nl2cnl.config import InvalidArgumentError, check_file_suffix, validate_and_build
+from nl2cnl.strategies import ExampleMode, SpecMode
 
 BASE = {
     "model": "ollama_chat/test",  # local provider: no API key needed
     "specification": "data/specifications/bioquery.yaml",
-    "strategy": "inctx",
+    "spec_mode": "raw",
+    "example_mode": "none",
     "no_output": False,
     "top_k": 10,
 }
@@ -27,6 +29,7 @@ def test_suffix_rejected(name):
 def test_valid_text_config():
     config = validate_and_build({**BASE, "text": "  approved drugs  "})
     assert config.text == "approved drugs"
+    assert (config.spec_mode, config.example_mode) == (SpecMode.RAW, ExampleMode.NONE)
     assert config.grammar is None  # only needed when benchmarking
 
 
@@ -45,9 +48,15 @@ def test_two_inputs_rejected():
         validate_and_build({**BASE, "text": "q", "input": "data/inputs/input.txt"})
 
 
-def test_example_strategy_requires_examples():
+@pytest.mark.parametrize("mode", ["all", "rag"])
+def test_example_mode_requires_examples(mode):
     with pytest.raises(InvalidArgumentError, match="requires examples"):
-        validate_and_build({**BASE, "text": "q", "strategy": "example"})
+        validate_and_build({**BASE, "text": "q", "example_mode": mode})
+
+
+def test_examples_without_example_mode_are_accepted():
+    config = validate_and_build({**BASE, "text": "q", "examples": "data/examples/bioquery_examples.json"})
+    assert config.example_mode is ExampleMode.NONE
 
 
 @pytest.mark.parametrize("top_k", [0, -1, "3", True])
@@ -56,6 +65,7 @@ def test_invalid_top_k_rejected(top_k):
         validate_and_build({**BASE, "text": "q", "top_k": top_k})
 
 
-def test_unknown_strategy_rejected():
-    with pytest.raises(InvalidArgumentError, match="Invalid strategy"):
-        validate_and_build({**BASE, "text": "q", "strategy": "subgrammar"})
+@pytest.mark.parametrize(("key", "value"), [("spec_mode", "yaml"), ("example_mode", "some")])
+def test_unknown_mode_rejected(key, value):
+    with pytest.raises(InvalidArgumentError, match=f"Invalid {key}"):
+        validate_and_build({**BASE, "text": "q", key: value})

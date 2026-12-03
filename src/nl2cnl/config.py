@@ -1,6 +1,7 @@
 import sys
 from argparse import Namespace
 from dataclasses import dataclass
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -8,7 +9,7 @@ from litellm import get_llm_provider, validate_environment
 from yaml import YAMLError
 
 from nl2cnl.loaders import load_yaml
-from nl2cnl.strategies import AVAILABLE_STRATEGIES
+from nl2cnl.strategies.base import ExampleMode, SpecMode
 from nl2cnl.ui import CliUI
 
 LOCAL_PROVIDERS = {"ollama", "ollama_chat", "lm_studio", "llamacpp", "vllm"}
@@ -20,7 +21,8 @@ ALLOWED_CONFIG_KEYS = {
     "input",
     "benchmark",
     "examples",
-    "strategy",
+    "spec_mode",
+    "example_mode",
     "no_output",
     "grammar",
     "top_k",
@@ -42,7 +44,8 @@ class AppConfig:
     input: Path | None
     benchmark: Path | None
     examples: Path | None
-    strategy: str
+    spec_mode: SpecMode
+    example_mode: ExampleMode
     no_output: bool
     grammar: Path | None  # Lark grammar used by the benchmark (None when not benchmarking)
     top_k: int
@@ -80,6 +83,16 @@ def check_model_availability(model: str) -> None:
         missing = ", ".join(env_check.get("missing_keys", [])) or f"{provider.upper()}_API_KEY"
         raise InvalidArgumentError(f"Missing API key(s) in .env for provider '{provider}': {missing}")
 
+
+def parse_mode[E: StrEnum](enum_cls: type[E], value: Any, key: str) -> E:
+    """Converts a value read from the CLI or the config file into the enum <enum_cls>."""
+    try:
+        return enum_cls(value)
+    except ValueError:
+        raise InvalidArgumentError(
+            f"Invalid {key} '{value}'. Allowed choices: {', '.join(enum_cls)}."
+        ) from None
+
 # Extracts configs from args
 # If provided, it first extracts them from config.yaml, and then overrides those that where
 # explicitly provided by the user.
@@ -112,7 +125,8 @@ def extract_raw_config(args: Namespace) -> dict[str, Any]:
         "input": args.input,
         "benchmark": args.benchmark,
         "examples": args.examples,
-        "strategy": args.strategy,
+        "spec_mode": args.spec_mode,
+        "example_mode": args.example_mode,
         "no_output": args.no_output,
         "grammar": args.grammar,
         "top_k": args.top_k,
@@ -128,7 +142,8 @@ def extract_raw_config(args: Namespace) -> dict[str, Any]:
             raw[key] = value
 
     # Default values
-    raw.setdefault("strategy", "inctx")
+    raw.setdefault("spec_mode", SpecMode.RAW)
+    raw.setdefault("example_mode", ExampleMode.NONE)
     raw.setdefault("no_output", False)
     raw.setdefault("top_k", DEFAULT_TOP_K)
 
@@ -172,19 +187,20 @@ def validate_and_build(raw: dict[str, Any]) -> AppConfig:
         check_file_suffix(benchmark_path, ".json")
 
     # Optionals parameters
-    strategy = raw["strategy"]
-    if strategy not in AVAILABLE_STRATEGIES:
-        raise InvalidArgumentError(
-            f"Invalid strategy '{strategy}'. Allowed choices: {', '.join(AVAILABLE_STRATEGIES)}."
-        )
+    spec_mode = parse_mode(SpecMode, raw["spec_mode"], "spec_mode")
+    example_mode = parse_mode(ExampleMode, raw["example_mode"], "example_mode")
 
     examples_path: Path | None = None
     if raw.get("examples") is not None:
         examples_path = check_file_existence(raw["examples"])
         check_file_suffix(examples_path, ".json")
 
-    if strategy == "example" and examples_path is None:
-        raise InvalidArgumentError("Strategy 'example' requires examples to be provided (-e, --examples)")
+    # Examples given with example_mode "none" are simply not used: this way the config file can always
+    # keep their path, and an ablation run only changes --example-mode
+    if example_mode is not ExampleMode.NONE and examples_path is None:
+        raise InvalidArgumentError(
+            f"Example mode '{example_mode}' requires examples to be provided (-e, --examples)."
+        )
 
     top_k = raw["top_k"]
     if not isinstance(top_k, int) or isinstance(top_k, bool) or top_k < 1:
@@ -203,7 +219,8 @@ def validate_and_build(raw: dict[str, Any]) -> AppConfig:
         input=input_path,
         benchmark=benchmark_path,
         examples=examples_path,
-        strategy=strategy,
+        spec_mode=spec_mode,
+        example_mode=example_mode,
         no_output=raw["no_output"],
         grammar=grammar_path,
         top_k=top_k,

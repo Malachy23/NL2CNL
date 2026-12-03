@@ -40,17 +40,28 @@ uv run nl2cnl -c data/config/config_example.yaml
 
 Run `uv run nl2cnl --help` for every option.
 
-### Strategies (`-s`)
+### Prompt parts (`-S`, `-E`)
 
-| Name | What goes in the system prompt |
+The system prompt is built by a single strategy whose parts are chosen independently,
+so that each one can be switched off to measure its contribution (ablation).
+
+| `--spec-mode` (`-S`) | Grammar specification in the prompt |
 |---|---|
-| `inctx` (default) | The whole grammar specification and, if given with `-e`, all the examples |
-| `example` | The whole grammar specification and the `-k` examples (default 10) most similar to the query, retrieved with sentence embeddings. Requires `-e` |
+| `none` | None |
+| `raw` (default) | The `.yaml` file as is |
+| `formatted` | The grammar rendered as EBNF, with a description per rule |
+| `subgraph` | Only the rules relevant to the query, formatted |
+
+| `--example-mode` (`-E`) | Examples in the prompt (all of them require `-e`, except `none`) |
+|---|---|
+| `none` (default) | None |
+| `all` | All the examples |
+| `rag` | The `-k` examples (default 10) most similar to the query, retrieved with sentence embeddings |
 
 ### Benchmark output
 
 One row per test case, with columns:
-`id, model, strategy, top_k, syntax_valid, match, prompt_tokens, completion_tokens, total_tokens, latency_ms, cost_usd, error`.
+`id, model, spec_mode, example_mode, top_k, syntax_valid, match, prompt_tokens, completion_tokens, total_tokens, latency_ms, cost_usd, error`.
 
 - `syntax_valid`: 1 if the output is parsed by the Lark grammar (`-g`, default `grammar.lark`).
 - `match`: 1 if the output is exactly one of the `expected_cnl` of the case.
@@ -82,7 +93,7 @@ src/nl2cnl/
 ├── llm.py          # model calls through LiteLLM
 ├── prompts.py      # system prompt templates
 ├── ui.py           # terminal output (Rich)
-├── strategies/     # how the system prompt is built (one file per strategy)
+├── strategies/     # how the system prompt is built (one strategy, configurable parts)
 └── evaluation/     # syntax validator and benchmark CSV
 ```
 

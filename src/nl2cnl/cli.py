@@ -1,6 +1,6 @@
 from argparse import ArgumentParser, Namespace, RawDescriptionHelpFormatter
 
-from nl2cnl.strategies import AVAILABLE_STRATEGIES
+from nl2cnl.strategies.base import ExampleMode, SpecMode
 
 
 def parse_args() -> Namespace:
@@ -15,7 +15,8 @@ def parse_args() -> Namespace:
             "  Config file:    uv run nl2cnl -c data/config/config_example.yaml\n"
             "  Config + model: uv run nl2cnl -c data/config/config_example.yaml -m groq/qwen/qwen3-32b\n"
             "  Single query:   uv run nl2cnl -m ollama_chat/qwen3.5:4b -y data/specifications/bioquery.yaml -t \"drugs related to asthma\"\n"
-            "  Example RAG:    uv run nl2cnl -m ollama_chat/qwen3.5:4b -y data/specifications/bioquery.yaml -s example -e data/examples/bioquery_examples.json -t \"drugs related to asthma\"\n"
+            "  Example RAG:    uv run nl2cnl -m ollama_chat/qwen3.5:4b -y data/specifications/bioquery.yaml -E rag -e data/examples/bioquery_examples.json -t \"drugs related to asthma\"\n"
+            "  Ablation:       uv run nl2cnl -c data/config/config_example.yaml -S formatted -E none\n"
             "  Benchmark run:  uv run nl2cnl -m openrouter/meta-llama/llama-3.3-70b-instruct:free -y data/specifications/bioquery.yaml -b data/tests/test_cases.json --no-output"
         ),
         formatter_class=RawDescriptionHelpFormatter,
@@ -75,20 +76,28 @@ def parse_args() -> Namespace:
         "-e", "--examples",
         type=str,
         default=None,
-        help="Path to translation examples pool (NL -> CNL) for RAG strategies.",
+        help="Path to translation examples pool (NL -> CNL), used when --example-mode is not 'none'.",
     )
     options_group.add_argument(
-        "-s", "--strategy",
-        type=str,
-        choices=AVAILABLE_STRATEGIES,
+        "-S", "--spec-mode",
+        type=SpecMode,
+        choices=list(SpecMode),
         default=None,
-        help=f"Grammar injection strategy: {', '.join(AVAILABLE_STRATEGIES)}. (default: inctx)",
+        help="How the grammar specification enters the prompt: "
+             "none, raw (.yaml as is), formatted (EBNF), subgraph (only the relevant rules). (default: raw)",
+    )
+    options_group.add_argument(
+        "-E", "--example-mode",
+        type=ExampleMode,
+        choices=list(ExampleMode),
+        default=None,
+        help="Which examples enter the prompt: none, all, rag (top-k most similar, see -k). (default: none)",
     )
     options_group.add_argument(
         "-k", "--top-k",
         type=int,
         default=None,
-        help="Number of examples retrieved by the 'example' strategy. (default: 10)",
+        help="Number of examples retrieved when --example-mode is rag. (default: 10)",
     )
     options_group.add_argument(
         "-g", "--grammar",

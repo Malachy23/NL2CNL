@@ -29,8 +29,8 @@ class CliUI:
             cls._instance.console = Console()
         return cls._instance
 
-    def header(self, model: str, strategy: str) -> None:
-        self.console.print(f"[bold cyan]NL2CNL[/] - [dim]model: {model}, strategy: {strategy}[/]\n")
+    def header(self, model: str, strategy_label: str) -> None:
+        self.console.print(f"[bold cyan]NL2CNL[/] - [dim]model: {model}, {escape(strategy_label)}[/]\n")
 
     def error(self, message: str) -> None:
         self.console.print(f"[bold red]✗[/] [red]{escape(message)}[/]")

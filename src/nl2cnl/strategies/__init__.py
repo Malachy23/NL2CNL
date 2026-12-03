@@ -1,22 +1,13 @@
-"""Registry of the available strategies.
+"""Builds the system prompt sent to the LLM.
 
-Each strategy is referenced by "module:Class" and imported only when chosen, so that
-heavy dependencies (e.g. sentence-transformers for "ExampleRAGStrategy") are loaded only if needed.
+There is a single strategy, whose parts are switched on and off by StrategyOptions
+(spec_mode, example_mode), so that the contribution of each part can be measured.
 """
-from importlib import import_module
+from nl2cnl.strategies.base import (
+    ExampleMode,
+    SpecMode,
+    StrategyOptions,
+    SystemPromptStrategy,
+)
 
-from nl2cnl.strategies.base import StrategyOptions, SystemPromptStrategy
-
-_REGISTRY = {
-    "inctx": "nl2cnl.strategies.in_context:InContextStrategy",
-    "example": "nl2cnl.strategies.example_rag:ExampleRAGStrategy",
-    "subg": "nl2cnl.strategies.subgrammar_rag:SubgrammarRAGStrategy"
-}
-AVAILABLE_STRATEGIES = list(_REGISTRY)
-
-__all__ = ["AVAILABLE_STRATEGIES", "StrategyOptions", "SystemPromptStrategy", "get_strategy"]
-
-
-def get_strategy(name: str, options: StrategyOptions | None = None) -> SystemPromptStrategy:
-    module, cls = _REGISTRY[name].split(":")
-    return getattr(import_module(module), cls)(options or StrategyOptions())
+__all__ = ["ExampleMode", "SpecMode", "StrategyOptions", "SystemPromptStrategy"]

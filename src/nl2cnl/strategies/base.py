@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from enum import Enum
+from enum import StrEnum
 from pathlib import Path
 
 from nl2cnl.grammar_graph import build_grammar_graph, render_grammar_graph
@@ -12,23 +12,28 @@ type Example = dict[str, str]  # {"nl_input": "...", "cnl_output": "..."}
 class UnexpectedMode(Exception):
     pass
 
-class GrammarMode(Enum):
-    NONE = 0 # No grammar specification given
-    RAW = 1 # Raw .yaml file
-    FORMATTED = 2 # EBNF with Lark operators
-    FORMATTED_SUBGRAPH = 3 # Subgraph of grammar, formatted
-    
-class ExampleMode(Enum):
-    NONE = 0 # No example given
-    ALL = 1 # All example
-    RAG = 2 # Top-K examples
+class SpecMode(StrEnum):
+    NONE = "none"            # No grammar specification
+    RAW = "raw"              # .yaml file as is
+    FORMATTED = "formatted"  # EBNF with Lark operators
+    SUBGRAPH = "subgraph"    # Only the relevant part of the grammar, formatted
+
+class ExampleMode(StrEnum):
+    NONE = "none"  # No examples
+    ALL = "all"    # Every example
+    RAG = "rag"    # Top-k most similar examples
 
 @dataclass(frozen=True, slots=True)
 class StrategyOptions:
-    """Settings shared by all strategies. Each strategy reads only the ones it needs."""
-    top_k: int = 10  # Number of examples retrieved by "example", if example_mode = RAG
-    grammar_mode: GrammarMode = GrammarMode.NONE
+    spec_mode: SpecMode = SpecMode.RAW
     example_mode: ExampleMode = ExampleMode.NONE
+    top_k: int = 10  # Used only when example_mode is RAG
+
+    @property
+    def label(self) -> str:
+        """Readable summary of the options, e.g. "spec: formatted, examples: rag (k=10)"."""
+        examples = f"rag (k={self.top_k})" if self.example_mode is ExampleMode.RAG else self.example_mode
+        return f"spec: {self.spec_mode}, examples: {examples}"
 
 
 class SystemPromptStrategy:
@@ -40,10 +45,10 @@ class SystemPromptStrategy:
         
             
     def _load_specification(self, specification_path: Path) -> None:
-        if self.options.grammar_mode is GrammarMode.NONE:
+        if self.options.spec_mode is SpecMode.NONE:
             return
         
-        if self.options.grammar_mode is GrammarMode.RAW:
+        if self.options.spec_mode is SpecMode.RAW:
             self.specification = load_text(specification_path)
             return
         

@@ -5,12 +5,13 @@ from pathlib import Path
 from nl2cnl.config import AppConfig
 from nl2cnl.evaluation.validator import is_syntax_valid
 from nl2cnl.model import PromptItem
+from nl2cnl.strategies.base import ExampleMode
 from nl2cnl.ui import CliUI
 
 RESULTS_DIR = Path("data/results")
 
 COLUMNS = [
-    "id", "model", "strategy", "top_k", "syntax_valid", "match",
+    "id", "model", "spec_mode", "example_mode", "top_k", "syntax_valid", "match",
     "prompt_tokens", "completion_tokens", "total_tokens", "latency_ms", "cost_usd", "error",
 ]
 
@@ -27,8 +28,9 @@ def _evaluate_items(config: AppConfig, processed_items: list[PromptItem]) -> lis
         rows.append({
             "id": item.id,
             "model": config.model,
-            "strategy": config.strategy,
-            "top_k": config.top_k if config.strategy == "example" else "",
+            "spec_mode": config.spec_mode,
+            "example_mode": config.example_mode,
+            "top_k": config.top_k if config.example_mode is ExampleMode.RAG else "",
             "syntax_valid": int(is_syntax_valid(model_output.text, config.grammar)),
             "match": int(model_output.text in item.expected_cnl),
             "prompt_tokens": model_output.prompt_tokens,

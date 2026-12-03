@@ -5,7 +5,8 @@ benchmark: "data/tests/test_cases.json"
 examples: "data/examples/bioquery_examples.json"
 
 # Optional
-# strategy: "example"        # inctx (default) | example
-# top_k: 10                  # examples retrieved by "example"
+# spec_mode: "raw"           # none | raw (default) | formatted | subgraph
+# example_mode: "none"       # none (default) | all | rag
+# top_k: 10                  # examples retrieved when example_mode is rag
 # grammar: "grammar.lark"    # Lark grammar used to check benchmark outputs
 # no_output: false

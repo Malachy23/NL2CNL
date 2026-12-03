@@ -24,11 +24,16 @@ def main():
     from nl2cnl.config import build_config
     from nl2cnl.formatter import format_input
     from nl2cnl.llm import prompt_model
-    from nl2cnl.strategies import StrategyOptions, get_strategy
+    from nl2cnl.strategies import StrategyOptions, SystemPromptStrategy
 
     config = build_config(args)
+    options = StrategyOptions(
+        spec_mode=config.spec_mode,
+        example_mode=config.example_mode,
+        top_k=config.top_k,
+    )
 
-    CliUI().header(config.model, config.strategy)
+    CliUI().header(config.model, options.label)
 
     # --- INPUT FORMATTING
     with CliUI().step("Formatting input"):
@@ -36,11 +41,8 @@ def main():
 
     # --- STRATEGY SETUP
     with CliUI().step(f"Setting up strategy ({config.specification.name})"):
-        prompt_strategy = get_strategy(config.strategy, StrategyOptions(top_k=config.top_k))
-        prompt_strategy.setup(
-            config.specification,
-            config.examples,
-        )
+        prompt_strategy = SystemPromptStrategy(options)
+        prompt_strategy.setup(config.specification, config.examples)
 
     # --- PROMPTING
     try:
