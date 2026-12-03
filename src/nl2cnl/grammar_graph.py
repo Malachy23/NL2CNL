@@ -234,35 +234,35 @@ def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
 
 def render_grammar_graph(graph: nx.DiGraph) -> str:
     """Takes a grammar graph as input and returns it in EBNF format with Lark operators"""
-    grammar_render = ""
-    
+    blocks: list[str] = []
+
     # Nodes are extracted in BFS
     # the method bfs_edges already handles repetition of nodes (eg. nodes with concat or nodes already rendered)
     nodes = [START] + [child for _, child in nx.bfs_edges(graph, source=START)]
-    
-    # The format of the rendering is the following:
+
+    # The format of the rendering is the following, with one alternative per line:
     #
-    # # <description_render>
-    # <syntax_render>
+    # # <description>
+    # <node> ::= <alternative 1>
+    #          | <alternative 2>
     for node in nodes:
-        description = graph.nodes[node].get("description")
-        syntax = graph.nodes[node]["syntax"]
-        
-        description_render = f"# {description}" if description is not None else ""
-        syntax_render = f"{node} ::= "
-        
-        # Terminal nodes
-        if len(syntax) == 0:
-            syntax_render += graph.nodes[node]["pattern"]
-            grammar_render += f"{description_render}\n{syntax_render}\n\n"
-            continue
-        
-        # Non-terminal nodes
-        for i in range(len(syntax)):
-            syntax_render += f"{syntax[i]}"
-            if i != len(syntax) - 1:
-                syntax_render += " | "
-          
-        grammar_render += f"{description_render}\n{syntax_render}\n\n"
-        
-    return grammar_render
+        data = graph.nodes[node]
+        lines: list[str] = []
+
+        # Groups and operators have no description, so the comment is simply omitted.
+        # Every line gets its own "#", so multi-line YAML descriptions stay comments
+        description = data.get("description")
+        if description:
+            lines += [f"# {line.strip()}" for line in description.strip().splitlines() if line.strip()]
+
+        # Terminals have no syntax: they are shown as a placeholder, and the description says what they match.
+        # Their Lark token (e.g. CNAME) is left out, since it means nothing to an LLM
+        alternatives = data["syntax"] or ["<terminal>"]
+
+        # Top-level alternatives go on separate lines, with "|" aligned under "::="
+        separator = "\n" + " " * (len(node) + 1) + "| "
+        lines.append(f"{node} ::= " + separator.join(alternatives))
+
+        blocks.append("\n".join(lines))
+
+    return "\n\n".join(blocks) + "\n"
