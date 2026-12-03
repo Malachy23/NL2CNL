@@ -227,7 +227,7 @@ class _GrammarGraphBuilder:
                     raise UnexpectedFormatError(f"Construct '{name}': {problem} in syntax {syntax!r}.")
 
 
-def create_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
+def build_grammar_graph(specification: dict[str, Any]) -> nx.DiGraph:
     """Entry point""" # TODO: Explain better
     
     return _GrammarGraphBuilder().build_graph(specification)
